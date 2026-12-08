@@ -1,0 +1,89 @@
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: louaraya_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: louaraya_db
+      POSTGRES_USER: louaraya_user
+      POSTGRES_PASSWORD: macrame_secure_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U louaraya_user -d louaraya_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  eureka:
+    build:
+      context: ../eureka-server
+      dockerfile: Dockerfile
+    container_name: louaraya_eureka
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: louaraya_backend
+    restart: always
+    expose:
+      - "8080"
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/louaraya_db
+      SPRING_DATASOURCE_USERNAME: louaraya_user
+      SPRING_DATASOURCE_PASSWORD: macrame_secure_2026
+      JWT_SECRET: 4f9a72c1d3e5b8a6f0192837465abcde9876543210fedcba123456789abcdef0
+      JWT_EXPIRATION_MS: 86400000
+      PORT: 8080
+      CLIMA_SERVICE_URL: http://clima:8080
+
+  # Microservicio independiente: se puede reiniciar sin detener la tienda.
+  clima:
+    build:
+      context: ../servicio-clima
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      PORT: 8080
+      EUREKA_URL: http://eureka:8761/eureka/
+    depends_on:
+      eureka:
+        condition: service_started
+
+  gateway:
+    build:
+      context: ../api-gateway
+      dockerfile: Dockerfile
+    container_name: louaraya_gateway
+    restart: unless-stopped
+    depends_on:
+      eureka:
+        condition: service_started
+      backend:
+        condition: service_started
+      clima:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+
+volumes:
+  postgres_data:

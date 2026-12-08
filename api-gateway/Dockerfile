@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1.7
+FROM gradle:8.10.2-jdk17 AS builder
+WORKDIR /app
+
+COPY build.gradle.kts settings.gradle.kts ./
+COPY src ./src
+
+RUN --mount=type=cache,id=louaraya-gradle-cache,target=/home/gradle/.gradle,sharing=locked \
+    gradle --no-daemon --max-workers=2 --build-cache bootJar -x test
+
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+RUN addgroup -S spring && adduser -S spring -G spring
+USER spring:spring
+COPY --from=builder /app/build/libs/*.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

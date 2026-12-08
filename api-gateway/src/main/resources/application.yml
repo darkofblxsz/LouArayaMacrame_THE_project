@@ -1,0 +1,26 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: louaraya-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: tienda-api
+          uri: lb://louaraya-backend
+          predicates:
+            - Path=/api/**,/v3/api-docs/**,/swagger-ui/**,/swagger-ui.html
+        - id: clima-api
+          uri: lb://louaraya-servicio-clima
+          predicates:
+            - Path=/clima/**
+          filters:
+            - StripPrefix=1
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://eureka:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
